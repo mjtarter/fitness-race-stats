@@ -1,0 +1,154 @@
+/* Global */
+a {
+  text-decoration: none;
+}
+/* Competitors */
+.accordion-element:nth-of-type(odd) .competitor-basic-info {
+  background: #062a5f;
+}
+.accordion-element:nth-of-type(even) .competitor-basic-info {
+  background: #1e3f6f;
+}
+.competitor-basic-info {
+  color: #f4c413;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+}
+.competitor-basic-info:hover {
+  cursor: pointer;
+}
+.competitor-basic-info span {
+  display: flex;
+}
+.competitor-basic-info i {
+  display: flex;
+  margin-left: auto;
+}
+.competitor-basic-info .competitor-name {
+  margin-left: 10px;
+}
+.single-rating p:first-of-type {
+  margin-bottom: 0px;
+  margin-top: 10px;
+  font-size: 15px;
+}
+.single-rating p:first-of-type span {
+  font-weight: 600;
+}
+.rating-bar {
+  background: #f4c413;
+  font-size: 14px;
+  padding: 5px;
+  color: #062a5f;
+  font-weight: 600;
+  display: flex;
+  min-width: 90px;
+}
+.rating {
+  margin-left: auto;
+}
+.rating-more-info a {
+  font-size: 14px;
+  color: #f4c413;
+}
+.accordion-inner {
+  background-image: linear-gradient(rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.7)), url("img/hyrox-event.jpg");
+  background-repeat: no-repeat;
+  background-size: cover;
+  padding: 50px 30px;
+  color: #fff;
+}
+.accordion-inner h2 {
+  font-size: 24px;
+  margin-bottom: 0px;
+  color: #fff;
+}
+.overall-time {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+.overall-time span {
+  margin-right: 25px;
+}
+.accordion-header-ski-erg,
+.accordion-header-sled-push,
+.accordion-header-sled-pull,
+.accordion-header-burpees,
+.accordion-header-row,
+.accordion-header-farmers-carry,
+.accordion-header-lunges,
+.accordion-header-wall-balls,
+.accordion-header-run-total {
+  display: none !important;
+}
+.skiErgRank .accordion-header-ski-erg,
+.sledPushRank .accordion-header-sled-push,
+.sledPullRank .accordion-header-sled-pull,
+.burpeesRank .accordion-header-burpees,
+.rowRank .accordion-header-row,
+.farmersCarryRank .accordion-header-farmers-carry,
+.lungesRank .accordion-header-lunges,
+.wallBallsRank .accordion-header-wall-balls,
+.runTotalRank .accordion-header-run-total {
+  display: flex !important;
+}
+.skiErgRank .accordion-header-overall,
+.sledPushRank .accordion-header-overall,
+.sledPullRank .accordion-header-overall,
+.burpeesRank .accordion-header-overall,
+.rowRank .accordion-header-overall,
+.farmersCarryRank .accordion-header-overall,
+.lungesRank .accordion-header-overall,
+.wallBallsRank .accordion-header-overall,
+.runTotalRank .accordion-header-overall {
+  display: none !important;
+}
+.country-flag {
+  max-height: 20px;
+  width: auto;
+  margin-right: 10px;
+}
+
+/* Competitor Filters */
+.filter {
+  margin-top: 20px;
+  margin-bottom: 20px;
+}
+.pro-competitors #age-group .option-u40,
+.pro-competitors #age-group .option-40 {
+  display: none;
+}
+.relay-competitors #age-group option {
+  display: none;
+}
+.relay-competitors #age-group .option-u40,
+.relay-competitors #age-group .option-40,
+.relay-competitors #age-group .option-all {
+  display: block;
+}
+.filter select,
+.filter input {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 0;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-color: #eaebec;
+  background-size: 0.65em;
+  background-position: calc(100% - 1em) 50%;
+  background-repeat: no-repeat;
+  transition: 300ms;
+  min-width: 135px;
+  margin-right: 15px;
+}
+.filter #search-input {
+  margin-top: 20px;
+}
+.filter label {
+  color: #062a5f;
+  font-size: 14px;
+  font-weight: bold;
+}
