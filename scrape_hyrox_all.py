@@ -20,7 +20,7 @@ from playwright.async_api import async_playwright, TimeoutError as PlaywrightTim
 
 BASE_URL = "https://results.hyrox.com/season-8/"
 RACE_LABEL = "2025 Rome"
-OUTPUT_FILE = "competitors-rome2025.js"
+OUTPUT_FILE = "js/competitors-rome2025.js"
 HEADLESS = True
 
 # Whitelist: only scrape divisions whose label contains one of these strings.
