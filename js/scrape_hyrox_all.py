@@ -25,14 +25,14 @@ HEADLESS = True
 
 # Whitelist: only scrape divisions whose label contains one of these strings.
 # Set to [] to scrape all divisions.
-DIVISIONS_TO_RUN = ["HYROX DOUBLES - Overall"]
+DIVISIONS_TO_RUN = ["HYROX DOUBLES - Saturday"]
 
 # Whitelist: only scrape gender options whose text contains one of these strings.
 # Set to [] to scrape all genders.
 GENDERS_TO_RUN = ["mixed"]
 
 # Stop after this many competitors (for testing). Set to 0 for no limit.
-MAX_COMPETITORS = 55
+MAX_COMPETITORS = 0
 
 UA = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -119,22 +119,19 @@ async def collect_idps_for_gender(page, division_value, gender_value):
     idps = []
     seen = set()
 
-    await page.select_option('select[name="search[sex]"]', value=gender_value)
-    await page.select_option('select[name="num_results"]', value="100")
-    await page.click("#default-submit")
-    await page.wait_for_timeout(3000)
-
-    # Capture the base search URL after form submit, then drive page=N directly
-    base_search_url = await page.evaluate("() => window.location.href")
-    # Strip any existing page= param
-    base_search_url = re.sub(r'[?&]page=\d+', '', base_search_url).rstrip('&').rstrip('?')
+    # Build explicit pagination URLs with all parameters (session-independent)
+    list_url = (
+        f"{BASE_URL}?pid=list&pidp=ranking_nav&ranking=time_finish_netto"
+        f"&event={division_value}&num_results=100"
+        f"&search%5Bsex%5D={gender_value}"
+        f"&search%5Bage_class%5D=%25&search%5Bnation%5D=%25"
+    )
 
     page_num = 1
     while True:
-        if page_num > 1:
-            sep = '&' if '?' in base_search_url else '?'
-            await goto(page, f"{base_search_url}{sep}page={page_num}")
-            await page.wait_for_timeout(2500)
+        url = list_url if page_num == 1 else f"{list_url}&page={page_num}"
+        await goto(page, url)
+        await page.wait_for_timeout(2500)
 
         body_text = await page.evaluate("() => document.body.innerText")
         if "0 Results" in body_text or "No results found" in body_text:
@@ -253,12 +250,10 @@ async def scrape_detail_page(page, detail_url, name_hint=""):
         });
 
         // --- name and nationality ---
-        // Doubles: each member appears as "Last, First (NAT)" in a td.
-        // Collect all unique names and join them.
-        const tds = [...document.querySelectorAll('td')];
+        // Try 1: relay member cells "Last, First (NAT)" (_FCO-style pages)
         const memberNames = [];
         const seenNames = new Set();
-        for (const td of tds) {
+        document.querySelectorAll('td').forEach(td => {
             const raw = td.innerText.trim();
             const m = raw.match(/^([^,(]+),\s*([^(]+)\s*\(([A-Z]{3})\)/);
             if (m) {
@@ -269,23 +264,44 @@ async def scrape_detail_page(page, detail_url, name_hint=""):
                     if (!r.nationality) r.nationality = m[3];
                 }
             }
-        }
+        });
         if (memberNames.length > 0) r.name = memberNames.join(', ');
 
-        // Fallback: page title (singles or when member cells absent)
+        // Try 2: f-__fullname cells (pid=list detail pages) — "Last, First" format
         if (!r.name) {
-            const t = document.title || '';
-            const m = t.match(/:\s*(.+?)\s*\|/);
-            if (m) r.name = m[1].trim();
+            const nameCells = [...document.querySelectorAll('td[class*="f-__fullname"]')];
+            const listNames = [];
+            nameCells.forEach(td => {
+                const raw = td.innerText.trim();
+                const parts = raw.split(',');
+                if (parts.length >= 2) {
+                    const converted = `${parts[1].trim()} ${parts[0].trim()}`;
+                    if (!seenNames.has(converted)) {
+                        seenNames.add(converted);
+                        listNames.push(converted);
+                    }
+                } else if (raw && !seenNames.has(raw)) {
+                    seenNames.add(raw);
+                    listNames.push(raw);
+                }
+            });
+            if (listNames.length > 0) r.name = listNames.join(', ');
         }
 
-        // Nationality fallback from flag image alt text or class
+        // Nationality: search entire page text for "(ABC)" 3-letter country codes
+        if (!r.nationality) {
+            const allText = document.body.innerText || '';
+            const m = allText.match(/\(([A-Z]{3})\)/);
+            if (m) r.nationality = m[1];
+        }
+
+        // Nationality fallback: flag image src or class
         if (!r.nationality) {
             const flag = document.querySelector('img[class*="flag"], span[class*="flag"]');
             if (flag) {
-                const src = flag.src || flag.className || '';
-                const m = src.match(/([A-Z]{3})/);
-                if (m) r.nationality = m[1];
+                const src = (flag.src || flag.className || '');
+                const m = src.match(/[_-]([a-z]{2,3})[._]/i);
+                if (m) r.nationality = m[1].toUpperCase();
             }
         }
 
@@ -298,23 +314,27 @@ async def scrape_detail_page(page, detail_url, name_hint=""):
 # ---------------------------------------------------------------------------
 
 def parse_name_hint(raw):
-    """Convert list-page 'Last, First' hint to 'First Last'. Handles duplicates."""
+    """
+    Convert list-page name hint to 'First Last' format.
+    - Non-_FCO entries: "Last, First" → "First Last"
+    - _FCO entries: "First1 Last1, First1 Last1, First2 Last2" (deduplicated, already correct order)
+    """
     raw = raw.strip()
-    # name_hint for _FCO doubles: "Last1 First1, Last1 First1, Last2 First2, ..."
-    # name_hint for plain doubles: "Last, First"
-    # Split on comma, deduplicate, convert each "Last First" or "Last, First" chunk
     parts = [p.strip() for p in raw.split(',') if p.strip()]
+    if not parts:
+        return raw
+
+    if len(parts) == 2:
+        # Single person "Last, First" format
+        return f"{parts[1].strip()} {parts[0].strip()}"
+
+    # Multiple parts — deduplicate while preserving order (already First Last)
     seen, names = set(), []
     for part in parts:
-        tokens = part.split()
-        if not tokens:
-            continue
-        # Rejoin as-is (already "First Last" from list page for some entries)
-        name = ' '.join(tokens)
-        if name not in seen:
-            seen.add(name)
-            names.append(name)
-    return ', '.join(names) if names else raw
+        if part not in seen:
+            seen.add(part)
+            names.append(part)
+    return ', '.join(names)
 
 
 def normalize_time(t):
@@ -459,7 +479,9 @@ async def main():
                 try:
                     data = await scrape_detail_page(page, detail_url, name_hint)
                     if data:
-                        if not data.get('name'):
+                        extracted = data.get('name') or ''
+                        # Use name_hint if detail page gave nothing or just a single word
+                        if not extracted or ' ' not in extracted:
                             data['name'] = parse_name_hint(name_hint)
                         all_lines.append(to_js_line(data, gender, division_type))
                         print(f"    → {data.get('name')} | {data.get('totalTime')} | ski:{data.get('skiErg')}")
